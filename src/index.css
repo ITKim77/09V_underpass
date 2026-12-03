@@ -2,10 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
+/*
+ * Design tokens — Swiss editorial / archival grid.
+ * 60% canvas · 30% ink & hairlines · 9% accent · 1% semantic signal.
+ * Every text/surface pair below is >= 4.5:1 (WCAG AA).
+ */
+:root {
+  /* 60% — surface elevation (warm paper, no heavy shadows) */
+  --bg-canvas: #f4f2ec;
+  --bg-surface: #fbfaf6;
+  --bg-elevated: #ffffff;
+  --bg-stage: #15171a;
+
+  /* 30% — ink & structural lines */
+  --ink-primary: #1c1b19;
+  --ink-secondary: #4a4742;
+  --ink-muted: #6e6a60;
+  --border-hairline: #ddd8cb;
+  --border-strong: #b8b1a1;
+
+  /* 9% — single accent (deep teal ink) */
+  --accent-primary: #1f5c5a;
+  --accent-subtle: #e2ecea;
+
+  /* 1% — semantic signal only */
+  --semantic-success: #2f6b3f;
+  --semantic-warning: #8a4b12;
+  --semantic-danger: #a33a2b;
+
+  --focus-ring: #1f5c5a;
+
+  --font-ui: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-num: 'JetBrains Mono', ui-monospace, 'Consolas', monospace;
+}
+
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
 }
 
+body {
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 숫자 열은 항상 고정폭 */
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}

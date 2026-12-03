@@ -7,11 +7,18 @@ import { generatePlanViewDrawing } from '../generators/PlanViewGenerator';
 import { generateRebarDetailDrawing } from '../generators/RebarDetailGenerator';
 import { renderCadToSvgString, CAD_LAYER_COLORS } from '../exporters/SvgRenderer';
 import { downloadDxfFile } from '../exporters/DxfExporter';
-import { FileText, Download, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Download, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 interface DrawingViewerProps {
   project: UnderpassProject;
 }
+
+const DRAWING_TABS: { id: DrawingType; label: string }[] = [
+  { id: 'CROSS_SECTION', label: '표준횡단면도' },
+  { id: 'PROFILE', label: '종단면도' },
+  { id: 'PLAN', label: '평면도' },
+  { id: 'REBAR_DETAIL', label: '배근상세도' },
+];
 
 export const DrawingViewer: React.FC<DrawingViewerProps> = ({ project }) => {
   const [activeTab, setActiveTab] = useState<DrawingType>('CROSS_SECTION');
@@ -64,59 +71,51 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ project }) => {
   };
 
   return (
-    <div className="flex flex-col w-full h-full bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-2xl">
-      {/* Top Drawing Selector Tabs & Actions */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-800/90 border-b border-slate-700">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setActiveTab('CROSS_SECTION')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'CROSS_SECTION' ? 'bg-sky-500 text-white shadow' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}
-          >
-            표준횡단면도
-          </button>
-          <button
-            onClick={() => setActiveTab('PROFILE')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'PROFILE' ? 'bg-sky-500 text-white shadow' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}
-          >
-            종단면도
-          </button>
-          <button
-            onClick={() => setActiveTab('PLAN')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'PLAN' ? 'bg-sky-500 text-white shadow' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}
-          >
-            평면도
-          </button>
-          <button
-            onClick={() => setActiveTab('REBAR_DETAIL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'REBAR_DETAIL' ? 'bg-sky-500 text-white shadow' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}
-          >
-            배근상세도
-          </button>
-        </div>
+    <div className="flex flex-col w-full h-full bg-stage rounded-sm overflow-hidden">
+      {/* 도면 선택 · 내보내기 — 밝은 크롬 바 */}
+      <div className="flex items-end justify-between gap-4 px-4 bg-surface border-b border-hairline shrink-0">
+        <nav className="flex items-stretch gap-5" aria-label="도면 선택">
+          {DRAWING_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`-mb-px pt-3 pb-2.5 text-[13px] whitespace-nowrap border-b-2 transition ${
+                  isActive
+                    ? 'border-accent text-ink-primary font-semibold'
+                    : 'border-transparent text-ink-muted hover:text-ink-primary font-medium'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
 
-        {/* Download Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pb-2">
           <button
             onClick={handleDownloadSvg}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 transition"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-sm border border-hairline bg-elevated text-xs font-medium text-ink-primary hover:border-strong transition"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>SVG 다운로드</span>
+            <span>SVG</span>
           </button>
           <button
             onClick={handleDownloadDxf}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-500 transition shadow"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-sm bg-ink-primary text-canvas text-xs font-medium hover:bg-ink-secondary transition"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>AutoCAD DXF 다운로드</span>
+            <span>DXF (AutoCAD)</span>
           </button>
         </div>
       </div>
 
-      {/* Layer Toggle Bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-slate-800/50 border-b border-slate-700/80 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-slate-400 font-medium">CAD 레이어:</span>
+      {/* 레이어 · 축척 — 크롬 보조 줄 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-surface border-b border-hairline text-xs shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-ink-muted mr-1">레이어</span>
           {(Object.keys(layers) as CadLayer[]).map((layer) => {
             const active = layers[layer];
             const color = CAD_LAYER_COLORS[layer].color;
@@ -124,61 +123,73 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ project }) => {
               <button
                 key={layer}
                 onClick={() => toggleLayer(layer)}
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded border transition text-[11px] ${active ? 'bg-slate-800 border-slate-600 text-slate-200' : 'bg-transparent border-transparent text-slate-500 line-through'}`}
+                aria-pressed={active}
+                className={`h-6 flex items-center gap-1.5 px-2 rounded-sm border text-[11px] transition ${
+                  active
+                    ? 'border-hairline bg-elevated text-ink-primary'
+                    : 'border-transparent text-ink-muted line-through'
+                }`}
               >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
                 <span>{layer.replace('LAYER_', '')}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Zoom Controls */}
         <div className="flex items-center gap-1">
           <button
             onClick={() => setZoom((z) => Math.max(0.4, z - 0.2))}
-            className="p-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200"
+            className="h-6 w-6 flex items-center justify-center rounded-sm border border-hairline bg-elevated text-ink-primary hover:border-strong"
             title="축소"
+            aria-label="축소"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="w-12 text-center font-mono text-slate-300 text-[11px]">{Math.round(zoom * 100)}%</span>
+          <span className="num w-12 text-center text-[11px] text-ink-primary">{Math.round(zoom * 100)}%</span>
           <button
             onClick={() => setZoom((z) => Math.min(3.0, z + 0.2))}
-            className="p-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200"
+            className="h-6 w-6 flex items-center justify-center rounded-sm border border-hairline bg-elevated text-ink-primary hover:border-strong"
             title="확대"
+            aria-label="확대"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setZoom(1)}
-            className="p-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 ml-1"
-            title="원위치"
+            className="h-6 w-6 ml-1 flex items-center justify-center rounded-sm border border-hairline bg-elevated text-ink-primary hover:border-strong"
+            title="원래 크기"
+            aria-label="원래 크기"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* SVG Canvas Area */}
-      <div className="relative flex-1 w-full h-full overflow-auto bg-[#090d16] p-4 flex items-center justify-center">
+      {/* SVG 캔버스 — 도면은 잉크 스테이지 위에서 레이어 색이 살아난다 */}
+      <div className="relative flex-1 w-full overflow-auto p-6 flex items-center justify-center">
         <div
           style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
           className="transition-transform duration-100 max-w-full max-h-full flex items-center justify-center"
           dangerouslySetInnerHTML={{ __html: svgXml }}
         />
 
-        {/* Drawing Badge (Bottom Left) */}
-        <div className="absolute bottom-4 left-4 bg-slate-800/80 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 flex items-center gap-2 pointer-events-none">
-          <FileText className="w-3.5 h-3.5 text-sky-400" />
-          <span className="font-medium text-slate-100">{currentDrawing.title}</span>
-          <span className="text-slate-400">|</span>
-          <span className="text-amber-400 font-mono">축척 {currentDrawing.scale}</span>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-400">{currentDrawing.entities.length}개 CAD 엔티티</span>
-        </div>
+        {/* 도면 정보 — 좌하단 */}
+        <dl className="absolute bottom-4 left-4 flex items-baseline gap-4 bg-elevated px-3.5 py-2 rounded-sm border border-hairline text-[11px] text-ink-primary pointer-events-none">
+          <div className="flex items-baseline gap-1.5">
+            <dt className="sr-only">도면명</dt>
+            <dd className="text-[13px] font-semibold">{currentDrawing.title}</dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-ink-muted">축척</dt>
+            <dd className="num">{currentDrawing.scale}</dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-ink-muted">엔티티</dt>
+            <dd className="num">{currentDrawing.entities.length}</dd>
+          </div>
+        </dl>
       </div>
     </div>
   );
 };
-

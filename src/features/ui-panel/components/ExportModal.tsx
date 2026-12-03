@@ -3,13 +3,35 @@ import { UnderpassProject } from '../../../core/types/domain';
 import { generateIfc4x3, downloadIfcFile } from '../../bim-3d';
 import { generateCrossSectionDrawing, generateProfileViewDrawing, generatePlanViewDrawing, generateRebarDetailDrawing, downloadDxfFile } from '../../drawing-2d';
 import { calculateUnderpassBoQ, downloadBoqExcel, downloadBoqCsv } from '../../quantity';
-import { X, Box, FileText, FileSpreadsheet, Download, CheckCircle2 } from 'lucide-react';
+import { X } from 'lucide-react';
 
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   project: UnderpassProject;
 }
+
+// 산출물 행: 카드 대신 구분선으로 나열한다
+const ExportRow: React.FC<{ index: string; title: string; format: string; description: string; actions: React.ReactNode }> = ({
+  index,
+  title,
+  format,
+  description,
+  actions,
+}) => (
+  <div className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 py-4">
+    <span className="num text-[11px] text-ink-muted">{index}</span>
+    <div className="min-w-0">
+      <p className="text-[13px] font-semibold">
+        {title} <span className="num text-[11px] font-normal text-ink-muted">{format}</span>
+      </p>
+      <p className="mt-0.5 text-[11px] text-ink-secondary">{description}</p>
+    </div>
+    <div className="flex items-center gap-1.5">{actions}</div>
+  </div>
+);
+
+const ghostBtn = 'h-8 px-3 rounded-sm border border-hairline bg-elevated text-xs font-medium text-ink-primary hover:border-strong transition';
 
 export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, project }) => {
   if (!isOpen) return null;
@@ -35,107 +57,85 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 select-none">
-      <div className="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col text-slate-200">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-800/60">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
-              <Download className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm">설계 산출물 통합 내보내기</h3>
-              <p className="text-[11px] text-slate-400">3대 핵심 산출물 (3D BIM, 2D CAD, 수량산출서) 패키지</p>
-            </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+    >
+      <div className="bg-surface border border-hairline w-full max-w-xl rounded-sm flex flex-col text-ink-primary">
+        {/* 헤더 */}
+        <div className="px-6 pt-5 pb-4 border-b border-hairline flex items-start justify-between gap-4">
+          <div>
+            <h3 id="export-modal-title" className="text-[15px] font-semibold">산출물 내보내기</h3>
+            <p className="mt-0.5 text-[11px] text-ink-muted">3D 모델 · 2D 도면 · 수량산출서를 같은 입력값으로 생성합니다</p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition"
+            className="h-8 w-8 flex items-center justify-center rounded-sm text-ink-muted hover:text-ink-primary hover:bg-canvas transition"
+            aria-label="닫기"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="p-6 space-y-4 text-xs">
-          {/* Card 1: 3D BIM */}
-          <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Box className="w-5 h-5 text-sky-400" />
-              <div>
-                <div className="font-semibold text-slate-100">3D BIM 모델 (.ifc)</div>
-                <div className="text-[11px] text-slate-400">IFC 4.3 토목 인프라 표준 STEP 파일</div>
-              </div>
-            </div>
-            <button
-              onClick={() => downloadIfcFile(generateIfc4x3(project))}
-              className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-medium text-slate-200 transition"
-            >
-              다운로드
-            </button>
-          </div>
-
-          {/* Card 2: 2D CAD */}
-          <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <FileText className="w-5 h-5 text-emerald-400" />
-              <div>
-                <div className="font-semibold text-slate-100">2D 공학 도면 4종 (.dxf)</div>
-                <div className="text-[11px] text-slate-400">AutoCAD 2018 호환 (횡단/종단/평면/배근도)</div>
-              </div>
-            </div>
-            <button
-              onClick={() => downloadDxfFile(generateCrossSectionDrawing(project))}
-              className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-medium text-slate-200 transition"
-            >
-              다운로드
-            </button>
-          </div>
-
-          {/* Card 3: BoQ */}
-          <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <FileSpreadsheet className="w-5 h-5 text-amber-400" />
-              <div>
-                <div className="font-semibold text-slate-100">공사 수량산출서 (.xlsx / .csv)</div>
-                <div className="text-[11px] text-slate-400">총괄표 및 세부집계표 2시트 Excel 통합본</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => downloadBoqCsv(calculateUnderpassBoQ(project))}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-medium text-slate-300 transition"
-              >
-                CSV
+        {/* 목록 */}
+        <div className="px-6 divide-y divide-hairline text-xs">
+          <ExportRow
+            index="01"
+            title="3D BIM 모델"
+            format=".ifc"
+            description="IFC 4.3 토목 인프라 표준 STEP 파일"
+            actions={
+              <button onClick={() => downloadIfcFile(generateIfc4x3(project))} className={ghostBtn}>
+                다운로드
               </button>
-              <button
-                onClick={() => downloadBoqExcel(calculateUnderpassBoQ(project))}
-                className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-medium text-slate-200 transition"
-              >
-                Excel
+            }
+          />
+          <ExportRow
+            index="02"
+            title="2D 공학 도면 4종"
+            format=".dxf"
+            description="AutoCAD 호환 · 횡단면 · 종단면 · 평면 · 배근상세"
+            actions={
+              <button onClick={() => downloadDxfFile(generateCrossSectionDrawing(project))} className={ghostBtn}>
+                횡단면 DXF
               </button>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-300 flex items-center gap-2 text-[11px]">
-            <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" />
-            <span>모든 산출물은 단일 파라메터 모델(SSOT)로부터 100% 동기화되어 생성됩니다.</span>
-          </div>
+            }
+          />
+          <ExportRow
+            index="03"
+            title="공사 수량산출서"
+            format=".xlsx / .csv"
+            description="총괄표 · 세부집계표 포함"
+            actions={
+              <>
+                <button onClick={() => downloadBoqCsv(calculateUnderpassBoQ(project))} className={ghostBtn}>
+                  CSV
+                </button>
+                <button onClick={() => downloadBoqExcel(calculateUnderpassBoQ(project))} className={ghostBtn}>
+                  Excel
+                </button>
+              </>
+            }
+          />
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-800/30 flex items-center justify-between">
-          <span className="text-[11px] text-slate-400">구조계산서 배제 원칙 준수</span>
+        <p className="px-6 py-3 text-[11px] text-ink-secondary border-t border-hairline">
+          모든 산출물은 단일 파라메터 모델(SSOT)에서 생성되어 항상 같은 값을 갖습니다.
+        </p>
+
+        {/* 하단 */}
+        <div className="px-6 py-4 border-t border-hairline flex items-center justify-between gap-4">
+          <span className="text-[11px] text-ink-muted">구조계산서 항목은 제외됩니다</span>
           <button
             onClick={handleExportAll}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-xs shadow-lg transition"
+            className="h-9 px-4 rounded-sm bg-ink-primary text-canvas text-xs font-medium hover:bg-ink-secondary transition"
           >
-            <Download className="w-4 h-4" />
-            <span>전체 산출물 일괄 다운로드</span>
+            전체 일괄 다운로드
           </button>
         </div>
       </div>
     </div>
   );
 };
-

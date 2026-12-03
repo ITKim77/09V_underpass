@@ -1,13 +1,20 @@
-import { useState, useMemo } from 'react';
-import { getDefaultUnderpassProject, computeDerivedGeometry } from './core';
+import { useState } from 'react';
+import { getDefaultUnderpassProject } from './core';
 import { UnderpassProject } from './core/types/domain';
 import { BimViewer } from './features/bim-3d';
 import { DrawingViewer } from './features/drawing-2d';
 import { QuantityViewer } from './features/quantity';
 import { ParameterSidebar, ExportModal } from './features/ui-panel';
-import { Box, FileText, Calculator, Download, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Download } from 'lucide-react';
 
 type ActiveTab = 'BIM_3D' | 'DRAWING_2D' | 'BOQ_QUANTITY';
+
+// 산출물 3종: 같은 파라메트릭 모델(SSOT)에서 파생되는 세 가지 뷰
+const OUTPUT_VIEWS: { id: ActiveTab; label: string; description: string }[] = [
+  { id: 'BIM_3D', label: '3D 모델', description: '실시간 WebGL 뷰어 · 동적 단면 절단' },
+  { id: 'DRAWING_2D', label: '2D 도면', description: '횡단면 · 종단면 · 평면 · 배근 상세' },
+  { id: 'BOQ_QUANTITY', label: '수량산출', description: '콘크리트 · 거푸집 · 토공 · 철근' },
+];
 
 export function App() {
   const [project, setProject] = useState<UnderpassProject>(getDefaultUnderpassProject());
@@ -15,76 +22,42 @@ export function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
-  const derived = useMemo(() => computeDerivedGeometry(project), [project]);
+  const activeView = OUTPUT_VIEWS.find((view) => view.id === activeTab) ?? OUTPUT_VIEWS[0];
 
   const handleResetProject = () => {
     setProject(getDefaultUnderpassProject());
   };
 
   return (
-    <div className="flex flex-col w-full h-screen bg-slate-950 text-slate-100 font-sans select-none overflow-hidden">
-      {/* 1. Global Header Bar */}
-      <header className="h-14 border-b border-slate-800 px-5 flex items-center justify-between bg-slate-900/90 backdrop-blur z-20 shrink-0">
-        <div className="flex items-center gap-3">
+    <div className="flex flex-col w-full h-screen bg-canvas text-ink-primary font-ui select-none overflow-hidden">
+      {/* 1. Global Header — 식별 정보와 주 행동(내보내기)만 둔다 */}
+      <header className="h-12 px-4 flex items-center justify-between bg-surface border-b border-hairline shrink-0 z-20">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => setIsSidebarOpen((v) => !v)}
-            className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition"
-            title={isSidebarOpen ? '사이드바 접기' : '사이드바 펼치기'}
+            className="h-8 w-8 flex items-center justify-center rounded-sm border border-hairline text-ink-secondary hover:text-ink-primary hover:border-strong transition"
+            title={isSidebarOpen ? '입력 패널 접기' : '입력 패널 펼치기'}
+            aria-label={isSidebarOpen ? '입력 패널 접기' : '입력 패널 펼치기'}
           >
             {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
 
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center font-black text-white shadow-md text-xs">
-              09
-            </div>
-            <div>
-              <h1 className="text-sm font-bold text-slate-100 tracking-tight flex items-center gap-2">
-                지하차도 BIM 웹 설계 소프트웨어
-                <span className="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 font-medium">
-                  IFC 4.3 • DXF • BoQ
-                </span>
-              </h1>
-            </div>
-          </div>
+          <h1 className="text-sm font-semibold tracking-tight whitespace-nowrap">지하차도 BIM</h1>
+          <span className="hidden sm:inline text-hairline select-none">/</span>
+          <span className="hidden sm:inline text-xs text-ink-muted truncate">{project.name}</span>
         </div>
 
-        {/* Center Quick Derived Stats */}
-        <div className="hidden md:flex items-center gap-4 text-xs bg-slate-800/60 border border-slate-700/80 px-4 py-1.5 rounded-full">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">외곽 전폭:</span>
-            <span className="font-mono font-bold text-sky-300">{derived.totalWidth}m</span>
-          </div>
-          <span className="text-slate-600">|</span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">외곽 전고:</span>
-            <span className="font-mono font-bold text-sky-300">{derived.totalHeight}m</span>
-          </div>
-          <span className="text-slate-600">|</span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">총 연장:</span>
-            <span className="font-mono font-bold text-sky-300">{derived.totalProjectLength}m</span>
-          </div>
-        </div>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-3">
-          <div className="text-[11px] text-slate-400 hidden lg:block">
-            구조계산서 배제 • SSOT 파라메트릭 모델
-          </div>
-          <button
-            onClick={() => setIsExportModalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-xs shadow-lg transition active:scale-95"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>산출물 통합 내보내기</span>
-          </button>
-        </div>
+        <button
+          onClick={() => setIsExportModalOpen(true)}
+          className="h-8 flex items-center gap-2 px-3 rounded-sm bg-ink-primary text-canvas text-xs font-medium hover:bg-ink-secondary transition"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>산출물 내보내기</span>
+        </button>
       </header>
 
-      {/* 2. Main Workspace Layout */}
-      <div className="flex flex-1 w-full h-[calc(100vh-3.5rem)] overflow-hidden">
-        {/* Left Collapsible Parameter Sidebar */}
+      {/* 2. Workspace — 입력(좌) → 결과(우) 의 단방향 흐름 */}
+      <div className="flex flex-1 w-full overflow-hidden">
         {isSidebarOpen && (
           <ParameterSidebar
             project={project}
@@ -93,65 +66,39 @@ export function App() {
           />
         )}
 
-        {/* Main View Area */}
-        <div className="flex-1 flex flex-col h-full bg-slate-950 overflow-hidden">
-          {/* View Mode Tab Switcher Bar */}
-          <div className="h-11 px-4 border-b border-slate-800 bg-slate-900/60 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setActiveTab('BIM_3D')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  activeTab === 'BIM_3D'
-                    ? 'bg-sky-500 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                <Box className="w-4 h-4" />
-                <span>1. 3D BIM 모델 뷰어 (WebGL)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('DRAWING_2D')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  activeTab === 'DRAWING_2D'
-                    ? 'bg-sky-500 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                <FileText className="w-4 h-4" />
-                <span>2. 2D CAD 설계 도면 (SVG / DXF)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('BOQ_QUANTITY')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  activeTab === 'BOQ_QUANTITY'
-                    ? 'bg-sky-500 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                <Calculator className="w-4 h-4" />
-                <span>3. 공사 수량산출서 (BoQ Excel)</span>
-              </button>
-            </div>
-
-            <div className="text-xs text-slate-400">
-              {activeTab === 'BIM_3D' && 'Three.js 3D 실시간 뷰어 • 동적 단면 절단 • IFC 4.3'}
-              {activeTab === 'DRAWING_2D' && '횡단면도 • 종단면도 • 평면도 • 배근상세도'}
-              {activeTab === 'BOQ_QUANTITY' && '콘크리트 • 거푸집 • 토공 • 철근 정밀 적산'}
-            </div>
+        <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          {/* View switcher: 탭 대신 밑줄 세그먼트 + 현재 뷰 설명 */}
+          <div className="h-11 px-4 flex items-end justify-between bg-surface border-b border-hairline shrink-0">
+            <nav className="flex items-stretch gap-5" aria-label="산출물 보기">
+              {OUTPUT_VIEWS.map((view) => {
+                const isActive = activeTab === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    onClick={() => setActiveTab(view.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`-mb-px pb-2.5 pt-1 text-[13px] border-b-2 transition ${
+                      isActive
+                        ? 'border-accent text-ink-primary font-semibold'
+                        : 'border-transparent text-ink-muted hover:text-ink-primary font-medium'
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                );
+              })}
+            </nav>
+            <p className="hidden md:block pb-3 text-xs text-ink-muted">{activeView.description}</p>
           </div>
 
-          {/* Tab Content Display */}
-          <div className="flex-1 p-3 overflow-hidden">
+          <div className="flex-1 p-4 overflow-hidden">
             {activeTab === 'BIM_3D' && <BimViewer project={project} />}
             {activeTab === 'DRAWING_2D' && <DrawingViewer project={project} />}
             {activeTab === 'BOQ_QUANTITY' && <QuantityViewer project={project} />}
           </div>
-        </div>
+        </main>
       </div>
 
-      {/* Global Export Package Modal */}
       <ExportModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}

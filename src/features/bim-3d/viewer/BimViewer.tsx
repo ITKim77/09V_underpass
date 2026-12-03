@@ -4,11 +4,19 @@ import { UnderpassProject } from '../../../core/types/domain';
 import { buildCompleteUnderpassBim, CompleteBimModel } from '../geometry/UnderpassModelBuilder';
 import { ClippingController, ClippingMode } from './ClippingController';
 import { generateIfc4x3, downloadIfcFile, IfcExportResult } from '../ifc/Ifc4x3Exporter';
-import { Box, Download, Scissors } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 interface BimViewerProps {
   project: UnderpassProject;
 }
+
+// 절단 모드 버튼: 선택 상태는 잉크 반전, 나머지는 헤어라인 세그먼트
+const CLIP_MODES: { mode: ClippingMode; label: string; defaultOffset: number }[] = [
+  { mode: 'NONE', label: '전체 3D', defaultOffset: 0 },
+  { mode: 'CROSS_SECTION', label: '횡단면 Z', defaultOffset: 0 },
+  { mode: 'LONGITUDINAL', label: '종단면 X', defaultOffset: 0 },
+  { mode: 'TOP_DOWN', label: '평면 Y', defaultOffset: 4 },
+];
 
 export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -29,9 +37,9 @@ export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 600;
 
-    // 1. Scene
+    // 1. Scene — 뷰포트는 잉크 색 스테이지 (크롬은 밝은 종이 톤)
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0f172a); // Slate-900
+    scene.background = new THREE.Color(0x15171a);
     sceneRef.current = scene;
 
     // 2. Camera
@@ -53,7 +61,7 @@ export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
     clippingRef.current = clipping;
 
     // 5. Lights
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.8);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2a2e34, 0.8);
     hemiLight.position.set(0, 50, 0);
     scene.add(hemiLight);
 
@@ -70,8 +78,8 @@ export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
     dirLight.shadow.camera.bottom = -60;
     scene.add(dirLight);
 
-    // 6. Grid Helper (Ground Plane)
-    const grid = new THREE.GridHelper(200, 40, 0x38bdf8, 0x1e293b);
+    // 6. Grid Helper — 중심선만 액센트, 나머지는 무채색 헤어라인
+    const grid = new THREE.GridHelper(200, 40, 0x4f8f8b, 0x2a2e34);
     grid.position.y = -0.01;
     scene.add(grid);
 
@@ -184,77 +192,72 @@ export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
     }
   };
 
+  const selectClipMode = (mode: ClippingMode, defaultOffset: number) => {
+    setClipMode(mode);
+    if (mode !== 'NONE') setClipOffset(defaultOffset);
+  };
+
   return (
-    <div className="relative w-full h-full min-h-[500px] rounded-xl overflow-hidden border border-slate-700 bg-slate-900 select-none shadow-2xl">
+    <div className="relative w-full h-full min-h-[500px] rounded-sm overflow-hidden bg-stage select-none">
       {/* Three.js Canvas Container */}
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {/* Floating Info Overlay (Top Left) */}
-      <div className="absolute top-4 left-4 bg-slate-800/90 backdrop-blur-md border border-slate-700 p-4 rounded-xl shadow-lg pointer-events-auto text-xs space-y-1.5 text-slate-200">
-        <div className="flex items-center gap-2 text-sky-400 font-semibold text-sm">
-          <Box className="w-4 h-4" />
-          <span>3D BIM 실시간 뷰어 (WebGL)</span>
+      {/* 모델 요약 — 좌상단, 값은 고정폭 */}
+      <div className="absolute top-4 left-4 w-64 bg-elevatedborder border-hairline rounded-sm p-4 text-xs text-ink-primary space-y-3">
+        <div>
+          <p className="text-[11px] text-ink-muted">3D 모델 · WebGL</p>
+          <p className="mt-0.5 font-semibold text-[13px] truncate">{project.name}</p>
         </div>
-        <div className="text-slate-400">
-          프로젝트: <span className="text-slate-200 font-medium">{project.name}</span>
-        </div>
-        <div className="text-slate-400">
-          암거 형식: <span className="text-emerald-400 font-semibold">{project.boxSection.cellType === 'SINGLE' ? '1련 박스' : '2련 박스'}</span>
-        </div>
-        {modelMeta && (
-          <div className="pt-2 border-t border-slate-700 space-y-1">
-            <div className="flex justify-between gap-4">
-              <span className="text-slate-400">외곽 제원 (폭×고):</span>
-              <span className="font-mono text-slate-100">{modelMeta.derived.totalWidth}m × {modelMeta.derived.totalHeight}m</span>
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-slate-400">본선 암거 연장:</span>
-              <span className="font-mono text-slate-100">{project.boxLength}m</span>
-            </div>
-            <div className="flex justify-between gap-4 text-sky-400 font-medium">
-              <span>콘크리트 3D 총체적:</span>
-              <span className="font-mono font-bold text-sky-300">{modelMeta.totalConcreteVolumeM3.toLocaleString()} m³</span>
-            </div>
+        <dl className="space-y-1.5 border-t border-hairline pt-3">
+          <div className="flex justify-between gap-4">
+            <dt className="text-ink-secondary">암거 형식</dt>
+            <dd className="font-medium">{project.boxSection.cellType === 'SINGLE' ? '1련 박스' : '2련 박스'}</dd>
           </div>
-        )}
+          {modelMeta && (
+            <>
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-secondary">외곽 폭 × 고</dt>
+                <dd className="num">
+                  {modelMeta.derived.totalWidth} × {modelMeta.derived.totalHeight} m
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-secondary">본선 연장</dt>
+                <dd className="num">{project.boxLength} m</dd>
+              </div>
+              <div className="flex justify-between gap-4 pt-1.5 border-t border-hairline">
+                <dt className="text-ink-secondary">콘크리트 체적</dt>
+                <dd className="num font-semibold">{modelMeta.totalConcreteVolumeM3.toLocaleString()} m³</dd>
+              </div>
+            </>
+          )}
+        </dl>
       </div>
 
-      {/* Dynamic Slicer & View Controls (Bottom Left) */}
-      <div className="absolute bottom-4 left-4 bg-slate-800/90 backdrop-blur-md border border-slate-700 px-4 py-3 rounded-xl shadow-lg text-xs space-y-2 pointer-events-auto">
-        <div className="flex items-center gap-2 text-slate-300 font-medium">
-          <Scissors className="w-4 h-4 text-amber-400" />
-          <span>동적 단면 슬라이서 (Clipping Planes)</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setClipMode('NONE')}
-            className={`px-2.5 py-1 rounded font-medium transition ${clipMode === 'NONE' ? 'bg-sky-500 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-          >
-            전체 3D
-          </button>
-          <button
-            onClick={() => { setClipMode('CROSS_SECTION'); setClipOffset(0); }}
-            className={`px-2.5 py-1 rounded font-medium transition ${clipMode === 'CROSS_SECTION' ? 'bg-amber-500 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-          >
-            횡단면 (Z-Cut)
-          </button>
-          <button
-            onClick={() => { setClipMode('LONGITUDINAL'); setClipOffset(0); }}
-            className={`px-2.5 py-1 rounded font-medium transition ${clipMode === 'LONGITUDINAL' ? 'bg-amber-500 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-          >
-            종단면 (X-Cut)
-          </button>
-          <button
-            onClick={() => { setClipMode('TOP_DOWN'); setClipOffset(4); }}
-            className={`px-2.5 py-1 rounded font-medium transition ${clipMode === 'TOP_DOWN' ? 'bg-amber-500 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-          >
-            평면절단 (Y-Cut)
-          </button>
+      {/* 단면 절단 — 하단 좌측 */}
+      <div className="absolute bottom-4 left-4 w-80 bg-elevatedborder border-hairline rounded-sm p-4 text-xs text-ink-primary space-y-3">
+        <p className="font-semibold text-[13px]">단면 절단</p>
+        <div className="grid grid-cols-4 border border-hairline rounded-sm overflow-hidden">
+          {CLIP_MODES.map((option) => {
+            const isActive = clipMode === option.mode;
+            return (
+              <button
+                key={option.mode}
+                onClick={() => selectClipMode(option.mode, option.defaultOffset)}
+                aria-pressed={isActive}
+                className={`h-8 text-[11px] transition ${
+                  isActive ? 'bg-ink-primary text-canvas font-semibold' : 'bg-elevated text-ink-secondary hover:text-ink-primary'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
         </div>
 
         {clipMode !== 'NONE' && (
-          <div className="flex items-center gap-2 pt-1">
-            <span className="text-slate-400 text-[11px] w-12">절단위치:</span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] text-ink-secondary w-14 shrink-0">절단 위치</span>
             <input
               type="range"
               min={-50}
@@ -262,26 +265,26 @@ export const BimViewer: React.FC<BimViewerProps> = ({ project }) => {
               step={0.5}
               value={clipOffset}
               onChange={(e) => setClipOffset(parseFloat(e.target.value))}
-              className="w-40 accent-amber-400 cursor-pointer"
+              className="flex-1 accent-accent cursor-pointer"
             />
-            <span className="text-slate-200 font-mono w-10 text-right">{clipOffset}m</span>
+            <span className="num w-12 text-right">{clipOffset} m</span>
           </div>
         )}
       </div>
 
-      {/* IFC 4.3 Export Button (Top Right) */}
-      <div className="absolute top-4 right-4 flex flex-col items-end gap-2 pointer-events-auto">
+      {/* IFC 내보내기 — 우상단 */}
+      <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
         <button
           onClick={handleDownloadIfc}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-medium text-xs shadow-lg hover:from-sky-400 hover:to-blue-500 active:scale-95 transition"
+          className="h-9 flex items-center gap-2 px-3.5 rounded-sm bg-canvas text-ink-primary font-medium text-xs hover:bg-elevated transition"
         >
-          <Download className="w-4 h-4" />
-          <span>IFC 4.3 파일 내보내기 (.ifc)</span>
+          <Download className="w-3.5 h-3.5" />
+          <span>IFC 4.3 내보내기</span>
         </button>
         {ifcMeta && (
-          <div className="bg-slate-800/80 backdrop-blur px-2.5 py-1 rounded text-[11px] text-slate-400 border border-slate-700">
-            IFC4X3 표준 준수 • {ifcMeta.entityCount}개 엔티티 ({ifcMeta.fileSizeKb} KB)
-          </div>
+          <p className="num bg-elevated px-2.5 py-1 rounded-sm text-[11px] text-ink-secondary border border-hairline">
+            IFC4X3 · {ifcMeta.entityCount}개 엔티티 · {ifcMeta.fileSizeKb} KB
+          </p>
         )}
       </div>
     </div>
